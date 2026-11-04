@@ -2,6 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="UTF-8">
+<script src="/portal-vstup.js"></script><!-- přístup jen přes DATEC Portál, musí být první skript -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Salda — Centrum &amp; Datec</title>
 <link rel="icon" href="data:,">
@@ -304,7 +305,7 @@ async function load() {
     setStatus("live", "Živá data z CLB1 · " + state.loadedAt.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }));
   } catch (e) {
     if (seq !== loadSeq) return;
-    if (e.unauthorized) { logout("Přístupový klíč už neplatí, zadejte ho znovu."); return; }
+    if (e.unauthorized) return; // stránku zakryje portal-vstup.js výzvou k otevření z portálu
     setStatus("err", state.data ? "Obnovení selhalo, zobrazena data z " + state.loadedAt.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }) : "Data se nepodařilo načíst");
     notice("Načtení z databáze se nezdařilo: " + e.message + "\nZkuste Obnovit. Pokud problém trvá, zkontrolujte na Netlify proměnné SQL_* a dostupnost SQL Serveru.");
   } finally { if (seq === loadSeq) $("refreshBtn").disabled = false; }
@@ -586,7 +587,8 @@ $("gateForm").addEventListener("submit", async (e) => {
   catch (err) { $("gateErr").textContent = err.unauthorized ? "Neplatný klíč, zkuste to znovu." : "Ověření se nezdařilo: " + err.message; }
   finally { $("gateBtn").disabled = false; }
 });
-if (api.key()) startApp(); else $("gateInput").focus();
+// Přístup řídí DATEC Portál (portal-vstup.js); bez vstupenky stránku zakryje výzva, klíč se už nezadává.
+if (window.DATEC_PORTAL && window.DATEC_PORTAL.maVstupenku()) startApp();
 </script>
 </body>
 </html>

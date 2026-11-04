@@ -8,7 +8,8 @@
  *   PUT    /api/tp/:firma/:id                             { popis, frekvence, castka, datum } → { zaznam }
  *   DELETE /api/tp/:firma/:id                             → { id, smazano }
  *
- * Každé volání kromě /api/health musí mít hlavičku x-app-key rovnou APP_KEY (přístupový klíč aplikace).
+ * Každé volání kromě /api/health musí mít platnou vstupenku z DATEC Portálu (hlavička x-portal-token, viz src/portal-vstup.mjs).
+ * Bez funkce pristup (testy, místní vývoj) platí dřívější klíč x-app-key = APP_KEY.
  * Frontend i funkce jsou na stejném webu, takže CORS není potřeba.
  */
 import { timingSafeEqual } from 'node:crypto';
@@ -28,16 +29,21 @@ async function body(req) {
   try { return await req.json(); } catch { throw Object.assign(new Error('Tělo požadavku musí být JSON.'), { status: 400 }); }
 }
 
-/** @param {{ db: {query,exec}, appKey: string }} deps */
-export function createHandler({ db, appKey }) {
+/** @param {{ db: {query,exec}, appKey?: string, pristup?: (req: Request) => Promise<{ok: boolean, status?: number, error?: string}> }} deps */
+export function createHandler({ db, appKey, pristup }) {
   return async function handle(req) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
     const method = req.method.toUpperCase();
 
     if (path === '/api/health') return json({ ok: true, cas: new Date().toISOString() });
-    if (!appKey) return json({ ok: false, error: 'Na serveru není nastaven APP_KEY.' }, 500);
-    if (!keyOk(req, appKey)) return json({ ok: false, error: 'Neplatný přístupový klíč.' }, 401);
+    if (pristup) { // produkce: přístup jen se vstupenkou z DATEC Portálu (src/portal-vstup.mjs)
+      const p = await pristup(req);
+      if (!p.ok) return json({ ok: false, error: p.error, portal: true }, p.status);
+    } else {
+      if (!appKey) return json({ ok: false, error: 'Na serveru není nastaven APP_KEY.' }, 500);
+      if (!keyOk(req, appKey)) return json({ ok: false, error: 'Neplatný přístupový klíč.' }, 401);
+    }
 
     try {
       if (path === '/api/prehled' && method === 'GET') {
